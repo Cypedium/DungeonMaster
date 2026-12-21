@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Header } from './components/Header';
 import { useSettings } from './context/SettingsContext';
 import { useRoute, type Route } from './router';
@@ -9,6 +10,8 @@ import { PartyPage } from './pages/PartyPage';
 import { PlayPage } from './pages/PlayPage';
 import { StorySoFarPage } from './pages/StorySoFarPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { LoginPage } from './pages/LoginPage';
+import { UNAUTHORIZED_EVENT } from './services';
 import { sv } from './i18n/sv';
 
 function renderRoute(route: Route) {
@@ -35,14 +38,26 @@ function renderRoute(route: Route) {
   }
 }
 
+/** True once the server has answered UNAUTHORIZED (http mode only); the login page then replaces the route. */
+function useLoginRequired(): boolean {
+  const [required, setRequired] = useState(false);
+  useEffect(() => {
+    const onUnauthorized = () => setRequired(true);
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+  }, []);
+  return required;
+}
+
 export function App() {
   const route = useRoute();
   const { textSize, readingMode } = useSettings();
+  const loginRequired = useLoginRequired();
 
   return (
     <div className={`app text-${textSize} ${readingMode ? 'reading-mode' : ''}`}>
       <Header />
-      <main className="main">{renderRoute(route)}</main>
+      <main className="main">{loginRequired ? <LoginPage /> : renderRoute(route)}</main>
     </div>
   );
 }

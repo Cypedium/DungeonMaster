@@ -18,6 +18,8 @@ import type {
  */
 export interface AdventureMasterApi {
   health(): Promise<Health>;
+  /** Starts a browser session with the server's access token (a no-op in the mock). */
+  login(token: string): Promise<void>;
   listModels(): Promise<string[]>;
 
   generateAdventure(config: AdventureConfig): Promise<{ jobId: string }>;
@@ -41,6 +43,9 @@ export interface AdventureMasterApi {
   abandon(id: string, idempotencyKey: string): Promise<PlaythroughView>;
   getStory(id: string): Promise<StoryEntry[]>;
 }
+
+/** Fired on window when the server answers UNAUTHORIZED, so the app can show the login screen. */
+export const UNAUTHORIZED_EVENT = 'am:unauthorized';
 
 export function newIdempotencyKey(): string {
   return crypto.randomUUID();

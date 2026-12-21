@@ -17,6 +17,7 @@ import * as start from '@/app/api/playthroughs/[id]/start/route';
 import * as undo from '@/app/api/playthroughs/[id]/undo/route';
 import * as current from '@/app/api/playthroughs/current/route';
 import * as playthroughs from '@/app/api/playthroughs/route';
+import * as session from '@/app/api/session/route';
 import { closeMongo, createRepositories } from '../db';
 import { clearCollections, describeWithMongo, mongoTestUri, openTestDb } from './mongoTestDb';
 
@@ -38,8 +39,15 @@ interface CallOptions {
   headers?: Record<string, string>;
 }
 
+const TOKEN = 'route-test-token-0123456789-abcdefghij';
+
 async function call(handler: unknown, method: string, options: CallOptions = {}) {
-  const headers: Record<string, string> = { host: '127.0.0.1:3000', origin: 'http://127.0.0.1:3000', ...options.headers };
+  const headers: Record<string, string> = {
+    host: '127.0.0.1:3000',
+    origin: 'http://127.0.0.1:3000',
+    authorization: `Bearer ${TOKEN}`,
+    ...options.headers,
+  };
   if (options.body !== undefined) headers['content-type'] = 'application/json';
   if (options.key) headers['idempotency-key'] = options.key;
   const request = new Request('http://127.0.0.1:3000/api/test', {
@@ -54,7 +62,7 @@ async function call(handler: unknown, method: string, options: CallOptions = {})
 describeWithMongo('API routes', () => {
   let client: MongoClient;
   let db: Db;
-  const saved = { uri: process.env.MONGO_URI, db: process.env.MONGO_DB };
+  const saved = { uri: process.env.MONGO_URI, db: process.env.MONGO_DB, token: process.env.API_ACCESS_TOKEN };
   let keyCounter = 0;
   const key = () => `route-key-${String(++keyCounter).padStart(4, '0')}`;
 
@@ -62,6 +70,7 @@ describeWithMongo('API routes', () => {
     ({ client, db } = await openTestDb('am_routes'));
     process.env.MONGO_URI = mongoTestUri;
     process.env.MONGO_DB = db.databaseName;
+    process.env.API_ACCESS_TOKEN = TOKEN;
   });
 
   beforeEach(async () => {
@@ -73,10 +82,39 @@ describeWithMongo('API routes', () => {
     await closeMongo();
     await db?.dropDatabase();
     await client?.close();
-    for (const [name, value] of [['MONGO_URI', saved.uri], ['MONGO_DB', saved.db]] as const) {
+    for (const [name, value] of [['MONGO_URI', saved.uri], ['MONGO_DB', saved.db], ['API_ACCESS_TOKEN', saved.token]] as const) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
     }
+  });
+
+  it('requires the access token everywhere except /health and /session', async () => {
+    const anonymous = { headers: { authorization: '' } };
+    expect(await call(adventures.GET, 'GET', anonymous)).toMatchObject({ status: 401, body: { code: 'UNAUTHORIZED' } });
+    expect((await call(playthroughs.POST, 'POST', { ...anonymous, body: { adventureId: 'adv' } })).status).toBe(401);
+    expect((await call(health.GET, 'GET', anonymous)).status).toBe(200);
+  });
+
+  it('logs a browser in with the token and accepts its session cookie', async () => {
+    const wrong = await call(session.POST, 'POST', { headers: { authorization: '' }, body: { token: 'wrong-token' } });
+    expect(wrong).toMatchObject({ status: 401, body: { code: 'UNAUTHORIZED' } });
+
+    const login = new Request('http://127.0.0.1:3000/api/session', {
+      method: 'POST',
+      headers: { host: '127.0.0.1:3000', origin: 'http://127.0.0.1:3000', 'content-type': 'application/json' },
+      body: JSON.stringify({ token: TOKEN }),
+    });
+    const response = await session.POST(login);
+    expect(response.status).toBe(200);
+    const cookie = response.headers.get('set-cookie') ?? '';
+    expect(cookie).toMatch(/^am_session=[\w-]+; Path=\/api; HttpOnly; SameSite=Strict; Max-Age=\d+$/);
+    expect(cookie).not.toContain(TOKEN);
+
+    const withCookie = { headers: { authorization: '', cookie: `theme=dark; ${cookie.split(';')[0]}` } };
+    expect((await call(adventures.GET, 'GET', withCookie)).status).toBe(200);
+
+    const logout = await session.DELETE(new Request('http://127.0.0.1:3000/api/session', { method: 'DELETE', headers: { host: '127.0.0.1:3000' } }));
+    expect(logout.headers.get('set-cookie')).toContain('Max-Age=0');
   });
 
   it('GET /health and /ai/models report that no AI provider is configured', async () => {
@@ -166,7 +204,7 @@ describeWithMongo('API routes', () => {
 
     const raw = new Request('http://127.0.0.1:3000/api/playthroughs', {
       method: 'POST',
-      headers: { host: '127.0.0.1:3000', 'content-type': 'application/json' },
+      headers: { host: '127.0.0.1:3000', 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` },
       body: '{not json',
     });
     const response = await playthroughs.POST(raw);
