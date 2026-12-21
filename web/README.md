@@ -60,7 +60,8 @@ The host port is 27018, so a locally installed `mongod` on 27017 is left alone.
 | Path | Contents |
 |---|---|
 | `src/app/` | Next.js App Router. A single route serves the hash-routed SPA, rendered client-side only. |
-| `src/client/` | The SPA: pages, components, hooks, context, Swedish UI strings (`i18n/sv.ts`), API clients and the mock API. |
+| `src/client/` | The SPA: pages, components, hooks, context, Swedish UI strings (`i18n/sv.ts`), API clients and the in-browser mock API. |
+| `src/shared/scripted/` | Scripted demo adventures and scene graphs, shared by the mock API, the fake AI adapter and the demo seed. |
 | `src/core/` | **Domain core**: pure TypeScript with no Next.js, database or browser dependencies. Shared by the mock API and the future route handlers. |
 | `src/app/api/` | Route handlers, one thin file per endpoint (see "API" below). |
 | `src/server/http/` | Envelope, local-request guard, access token check, body and `Idempotency-Key` parsing, error mapping. |
@@ -87,7 +88,7 @@ The host port is 27018, so a locally installed `mongod` on 27017 is left alone.
 
 Transitions are pure functions: they take a record and return a new one, with ids and time injected through a `DomainContext`.
 The AI is outside the core. A generation request is answered with `completeGeneration` or `failGeneration`, and stale results are ignored.
-The mock's scripted "AI" (`src/client/mocks/fakeAi.ts`) works the same way the server's AI adapter will.
+The scripted "AI" (`src/shared/scripted/scriptedScene.ts`) is used both by the mock and by the server's fake adapter.
 
 ### Persistence (`src/server/db`)
 
