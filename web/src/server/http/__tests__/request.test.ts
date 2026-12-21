@@ -5,8 +5,23 @@ import { route } from '../route';
 
 // HTTP guards, parsing and error mapping; no database needed.
 
+const TOKEN = 'test-token-0123456789-abcdefghijklmnop';
+
 const request = (method: string, headers: Record<string, string> = {}, body?: string) =>
-  new Request('http://127.0.0.1:3000/api/test', { method, headers: { host: '127.0.0.1:3000', ...headers }, body });
+  new Request('http://127.0.0.1:3000/api/test', {
+    method,
+    headers: { host: '127.0.0.1:3000', authorization: `Bearer ${TOKEN}`, ...headers },
+    body,
+  });
+
+const savedToken = process.env.API_ACCESS_TOKEN;
+beforeAll(() => {
+  process.env.API_ACCESS_TOKEN = TOKEN;
+});
+afterAll(() => {
+  if (savedToken === undefined) delete process.env.API_ACCESS_TOKEN;
+  else process.env.API_ACCESS_TOKEN = savedToken;
+});
 
 const codeOf = (fn: () => unknown): string | undefined => {
   try {
@@ -109,5 +124,22 @@ describe('route and envelope', () => {
 
     const forbidden = await echo(request('GET', { host: 'evil.example' }), { params: Promise.resolve({ id: 'x' }) });
     expect(forbidden.status).toBe(403);
+  });
+
+  it('requires the access token unless the route is public', async () => {
+    const params = { params: Promise.resolve({ id: 'x' }) };
+    const echo = route<{ id: string }>(async (_request, { id }) => ok(id));
+    const open = route(async () => ok('open'), { public: true });
+
+    const missing = await echo(request('GET', { authorization: '' }), params);
+    expect(missing.status).toBe(401);
+    expect(await body(missing)).toMatchObject({ code: 'UNAUTHORIZED', message: 'Missing or invalid access token' });
+    expect((await echo(request('GET', { authorization: `Bearer ${TOKEN}x` }), params)).status).toBe(401);
+    expect((await open(request('GET', { authorization: '' }))).status).toBe(200);
+
+    delete process.env.API_ACCESS_TOKEN;
+    const unconfigured = await echo(request('GET'), params);
+    expect(await body(unconfigured)).toMatchObject({ code: 'UNAUTHORIZED', message: expect.stringContaining('not configured') });
+    process.env.API_ACCESS_TOKEN = TOKEN;
   });
 });
