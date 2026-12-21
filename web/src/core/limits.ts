@@ -26,3 +26,9 @@ export const MAX_ENDINGS = 3;
 
 export const clampKeySceneCount = (count: number): number =>
   Math.min(MAX_KEY_SCENES, Math.max(MIN_KEY_SCENES, Math.round(Number.isFinite(count) ? count : MIN_KEY_SCENES)));
+
+/**
+ * Steps in a skeleton generation job (technical-description.md §7.2): premise and cast, the
+ * key-scene outline, then the key-scene details in batches of SKELETON_BATCH_SIZE.
+ */
+export const skeletonStepCount = (keySceneCount: number): number => 2 + Math.ceil(keySceneCount / SKELETON_BATCH_SIZE);

@@ -40,7 +40,7 @@ The host port is 27018, so a locally installed `mongod` on 27017 is left alone.
 | `NEXT_PUBLIC_API_MODE` | Behaviour |
 |---|---|
 | `mock` (default) | In-browser mock API (`src/client/mocks/`), persisted in `localStorage`. Two scripted adventures are seeded: "Draken i bergen" (5 key scenes) and "Drakens sista ed" (20 key scenes). |
-| `http` | The UI calls same-origin route handlers under `/api` (not implemented yet, see roadmap). |
+| `http` | The UI calls the same-origin route handlers under `/api` (needs MongoDB). Until step 5 wires in an AI provider, every generation ends in `AI_UNAVAILABLE`, and no adventures are seeded. |
 
 ## Structure
 
@@ -49,6 +49,9 @@ The host port is 27018, so a locally installed `mongod` on 27017 is left alone.
 | `src/app/` | Next.js App Router. A single route serves the hash-routed SPA, rendered client-side only. |
 | `src/client/` | The SPA: pages, components, hooks, context, Swedish UI strings (`i18n/sv.ts`), API clients and the mock API. |
 | `src/core/` | **Domain core**: pure TypeScript with no Next.js, database or browser dependencies. Shared by the mock API and the future route handlers. |
+| `src/app/api/` | Route handlers, one thin file per endpoint (see "API" below). |
+| `src/server/http/` | Envelope, local-request guard, body and `Idempotency-Key` parsing, error mapping. |
+| `src/server/services/` | Use cases behind the routes; `index.ts` wires repositories and the AI generation together. |
 | `src/server/db/` | **Persistence** (server only): MongoDB connection, indexes and repositories. |
 
 ### Domain core (`src/core`)
@@ -92,11 +95,48 @@ records; every rule stays in the core.
 | `*Repository.ts` | One repository per collection |
 | `index.ts` | `getRepositories()` for route handlers, `createRepositories(db)` for tests |
 
+### API (`src/app/api`)
+
+The routes implement the REST contract in technical-description.md §8 and the `AdventureMasterApi`
+interface the UI uses (`src/client/services/api.ts`), with the same behaviour as the mock API.
+
+| Method and path | Success |
+|---|---|
+| `GET /api/health`, `GET /api/ai/models` | `200` |
+| `POST /api/adventures/generate` | `202` `{ jobId }` |
+| `GET` / `DELETE /api/generation-jobs/{jobId}` | `200` (DELETE cancels a running job) |
+| `GET /api/adventures`, `GET` / `PATCH /api/adventures/{id}` | `200` |
+| `POST /api/playthroughs` | `201` |
+| `GET /api/playthroughs/current` | `200`, or `404` when nothing is in progress |
+| `GET /api/playthroughs/{id}`, `GET /api/playthroughs/{id}/nodes` | `200` |
+| `PUT /api/playthroughs/{id}/party` (`{ members }`), `POST …/undo`, `POST …/abandon` | `200` |
+| `POST …/start`, `POST …/regenerate`, `POST …/retry` | `202` |
+| `POST …/decisions` | `200` while a check is pending, `202` while a scene is generating |
+
+- **Envelope:** `{ success: true, data }` or `{ success: false, code, message }`, always with `Cache-Control: no-store`.
+  Unexpected errors return `500 UNKNOWN`; only their type and message are logged.
+- **Local only:** `Host` must be `127.0.0.1`, `localhost` or `[::1]` (against DNS rebinding), and a mutating request
+  with an `Origin` header must come from the app itself (against CSRF). Otherwise `403 FORBIDDEN_ORIGIN`.
+- **Idempotency:** every `POST`/`PUT` under `/playthroughs/{id}` needs an `Idempotency-Key` header (8–128 characters
+  of `A-Z a-z 0-9 _ -`). A repeated key returns the current state; the same key with another body is
+  `409 IDEMPOTENCY_CONFLICT`. If the request fails, the key is released so the client can retry with it.
+- **Bodies:** JSON only, at most 512 KB, validated by the strict Zod schemas in the core.
+- **Concurrency:** a write that loses an optimistic-locking race is re-read and re-applied, up to three times.
+- **AI hand-over:** the state is saved first, then the new request goes to a `Generation`
+  (`src/server/services/generation.ts`). For now that is `createUnavailableGeneration`, which fails each
+  request with `AI_UNAVAILABLE`, the same outcome as an unreachable provider.
+
+```bash
+curl -s http://127.0.0.1:3000/api/health
+curl -s -X POST http://127.0.0.1:3000/api/playthroughs/<id>/start \
+  -H 'content-type: application/json' -H 'Idempotency-Key: 3f0c9a1e-77aa-4c5e-9d2b-1b2c3d4e5f60' -d '{}'
+```
+
 ## Roadmap
 
 1. ✅ Next.js app with the SPA ported.
 2. ✅ Domain core and the mock API running on it.
 3. ✅ MongoDB (Docker): collections and repositories for adventures, playthroughs, generation jobs and idempotency keys.
-4. Route handlers under `/api` implementing the existing REST contract.
+4. ✅ Route handlers under `/api` implementing the existing REST contract.
 5. AI adapters: a fake adapter built on the scripted scenes, then Ollama with JSON Schema output.
 6. Background job runner for skeleton and scene generation.
