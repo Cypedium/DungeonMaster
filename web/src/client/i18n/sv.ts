@@ -14,6 +14,7 @@ const errors: Record<ErrorCode, string> = {
   VALIDATION_FAILED: 'Något i formuläret är inte giltigt.',
   CONFIG_CONFLICT: 'Valen krockar med varandra.',
   FORBIDDEN_ORIGIN: 'Anropet nekades.',
+  UNAUTHORIZED: 'Åtkomsttoken saknas eller är fel.',
   ADVENTURE_NOT_FOUND: 'Äventyret hittades inte.',
   PLAYTHROUGH_NOT_FOUND: 'Spelomgången hittades inte.',
   PLAYTHROUGH_ACTIVE: 'Det finns redan ett pågående spel.',
@@ -234,6 +235,14 @@ export const sv = {
     title: 'Berättelsen hittills',
     empty: 'Berättelsen har inte börjat än.',
     backToGame: 'Tillbaka till spelet',
+  },
+  login: {
+    title: 'Logga in',
+    intro: 'Servern kräver en åtkomsttoken. Den skapades när servern startade första gången och finns i filen web/.env.local.',
+    tokenLabel: 'Åtkomsttoken (API_ACCESS_TOKEN)',
+    tokenHint: 'Kopiera värdet efter API_ACCESS_TOKEN= och klistra in det här. Du behöver bara logga in en gång per webbläsare.',
+    submit: 'Logga in',
+    submitting: 'Loggar in…',
   },
   settings: {
     title: 'Inställningar',

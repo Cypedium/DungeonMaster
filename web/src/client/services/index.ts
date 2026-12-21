@@ -7,5 +7,5 @@ export const isMockMode = process.env.NEXT_PUBLIC_API_MODE !== 'http';
 
 export const api: AdventureMasterApi = isMockMode ? mockApi : httpApi;
 
-export { newIdempotencyKey } from './api';
+export { newIdempotencyKey, UNAUTHORIZED_EVENT } from './api';
 export { ApiError, errorCodeOf } from './apiError';

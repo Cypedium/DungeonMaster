@@ -183,6 +183,9 @@ export const mockApi: AdventureMasterApi = {
 
   listModels: () => call(() => ['mock-llm']),
 
+  // The mock has no server to protect.
+  login: () => call(() => undefined),
+
   generateAdventure: (input) =>
     call((db) => {
       const config = parseAdventureConfig(input);

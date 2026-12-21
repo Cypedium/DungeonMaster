@@ -1,4 +1,4 @@
-import type { AdventureMasterApi } from './api';
+import { UNAUTHORIZED_EVENT, type AdventureMasterApi } from './api';
 import { ApiError } from './apiError';
 import type { ErrorCode, PlaythroughView } from './types';
 
@@ -36,13 +36,17 @@ async function request<T>(method: string, path: string, body?: unknown, idempote
   }
 
   if (!response.ok || !envelope?.success) {
-    throw new ApiError(envelope?.code ?? 'UNKNOWN', envelope?.message ?? response.statusText, response.status);
+    const code = envelope?.code ?? 'UNKNOWN';
+    // A rejected login is answered on the login screen itself; anything else asks the app to show it.
+    if (code === 'UNAUTHORIZED' && path !== '/session') window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    throw new ApiError(code, envelope?.message ?? response.statusText, response.status);
   }
   return envelope.data as T;
 }
 
 export const httpApi: AdventureMasterApi = {
   health: () => request('GET', '/health'),
+  login: (token) => request('POST', '/session', { token }),
   listModels: () => request('GET', '/ai/models'),
 
   generateAdventure: (config) => request('POST', '/adventures/generate', config),
