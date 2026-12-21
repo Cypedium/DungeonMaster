@@ -515,7 +515,9 @@ Base path is `/api`, with JSON bodies and English field names. Play-view DTOs ne
 
 | Method and path | Purpose | Success |
 |---|---|---|
-| `GET /api/health` | Backend and AI status | `200` |
+| `GET /api/health` | Backend and AI status (no token required) | `200` |
+| `POST /api/session` | Log in with the access token (`{ token }`); sets an HttpOnly session cookie (no token required) | `200` |
+| `DELETE /api/session` | Log out (clears the session cookie) | `200` |
 | `GET /api/ai/models` | Models available in the local provider | `200` |
 | `POST /api/adventures/generate` | Validate config and start a generation job | `202` + `jobId` |
 | `GET /api/generation-jobs/{jobId}` | Job status, error or `adventureId` | `200` |
@@ -536,6 +538,7 @@ Base path is `/api`, with JSON bodies and English field names. Play-view DTOs ne
 | `POST /api/playthroughs/{id}/abandon` | Abandon the playthrough | `200` |
 
 All `POST`/`PUT` endpoints under `/playthroughs/{id}` require `Idempotency-Key`.
+All endpoints except `/health` and `/session` require the local access token (§10): an `am_session` cookie or `Authorization: Bearer <token>`.
 
 ### 8.3 Error codes
 
@@ -543,6 +546,7 @@ All `POST`/`PUT` endpoints under `/playthroughs/{id}` require `Idempotency-Key`.
 |---|---|---|
 | `VALIDATION_FAILED` | 400 | Request body fails validation |
 | `CONFIG_CONFLICT` | 400 | Required and excluded ingredients conflict |
+| `UNAUTHORIZED` | 401 | Access token missing or wrong (or not configured on the server) |
 | `FORBIDDEN_ORIGIN` | 403 | `Origin`/`Host` header does not match the app |
 | `ADVENTURE_NOT_FOUND` / `PLAYTHROUGH_NOT_FOUND` | 404 | Unknown ID |
 | `PLAYTHROUGH_ACTIVE` | 409 | Another playthrough is `SETUP`/`ACTIVE` |
@@ -617,6 +621,7 @@ The frontend is built first against `mocks/` with a built-in dragon adventure (s
 |---|---|
 | Network exposure | `server.address=127.0.0.1`. The app is not reachable from other machines. |
 | Cross-site requests to localhost | `OriginHostFilter` rejects mutating requests whose `Origin` or `Host` does not match the app's own address (protects against CSRF and DNS rebinding) |
+| Access control | No user accounts. A local access token (`API_ACCESS_TOKEN`, 256 bits) is generated on first start and stored in the git-ignored `.env.local`; it is never logged or sent to the page. The browser presents it once on a login screen and then carries an HttpOnly, `SameSite=Strict` session cookie (an HMAC of the token, path `/api`). Scripts use `Authorization: Bearer`. Comparisons are constant-time; without a configured token every protected route answers `401`. |
 | Prompt injection | Custom text and rule notes are passed as delimited, quoted data. Model output is only *proposals*, validated against schema and whitelist |
 | Untrusted model output | Never executed, never used as file paths or SQL. Rendered as plain text (no HTML) in the UI |
 | Input validation | Bean Validation on all DTOs, with length limits on free text |

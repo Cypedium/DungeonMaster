@@ -15,6 +15,16 @@ npm run dev                  # http://127.0.0.1:3000
 
 The server binds to `127.0.0.1` only. The app is meant to run on the game master's own machine.
 
+### Access token
+
+On its first start the server generates `API_ACCESS_TOKEN` and appends it to `.env.local` (git-ignored; the value is
+never printed). In `http` mode the app then shows a login screen: paste the value from `.env.local` once per browser.
+To rotate it, delete the line and restart; this also ends every browser session.
+
+```bash
+curl -s http://127.0.0.1:3000/api/adventures -H "Authorization: Bearer $(grep '^API_ACCESS_TOKEN=' .env.local | cut -d= -f2)"
+```
+
 ### MongoDB
 
 `docker-compose.yml` runs `mongo:8` with a named volume (`mongo-data`) and a root user taken from `.env.local`
@@ -25,6 +35,7 @@ The host port is 27018, so a locally installed `mongod` on 27017 is left alone.
 | Variable | Used by |
 |---|---|
 | `MONGO_URI`, `MONGO_DB` | The server (`src/server/db`). Read from `.env.local`; the URI is never logged. |
+| `API_ACCESS_TOKEN` | The API's access token; generated on first start (see above). |
 | `MONGO_TEST_URI` | The repository tests. Put it in `.env.test.local`, because Jest does not read `.env.local`. Without it those tests are skipped. |
 
 | Script | What it does |
@@ -50,7 +61,8 @@ The host port is 27018, so a locally installed `mongod` on 27017 is left alone.
 | `src/client/` | The SPA: pages, components, hooks, context, Swedish UI strings (`i18n/sv.ts`), API clients and the mock API. |
 | `src/core/` | **Domain core**: pure TypeScript with no Next.js, database or browser dependencies. Shared by the mock API and the future route handlers. |
 | `src/app/api/` | Route handlers, one thin file per endpoint (see "API" below). |
-| `src/server/http/` | Envelope, local-request guard, body and `Idempotency-Key` parsing, error mapping. |
+| `src/server/http/` | Envelope, local-request guard, access token check, body and `Idempotency-Key` parsing, error mapping. |
+| `src/server/auth/` | Access token: generation into `.env.local` on start (`src/instrumentation.ts`), session cookie, verification. |
 | `src/server/services/` | Use cases behind the routes; `index.ts` wires repositories and the AI generation together. |
 | `src/server/db/` | **Persistence** (server only): MongoDB connection, indexes and repositories. |
 
@@ -102,7 +114,8 @@ interface the UI uses (`src/client/services/api.ts`), with the same behaviour as
 
 | Method and path | Success |
 |---|---|
-| `GET /api/health`, `GET /api/ai/models` | `200` |
+| `GET /api/health` (public), `GET /api/ai/models` | `200` |
+| `POST /api/session` (`{ token }`, public), `DELETE /api/session` | `200`, sets or clears the session cookie |
 | `POST /api/adventures/generate` | `202` `{ jobId }` |
 | `GET` / `DELETE /api/generation-jobs/{jobId}` | `200` (DELETE cancels a running job) |
 | `GET /api/adventures`, `GET` / `PATCH /api/adventures/{id}` | `200` |
@@ -115,6 +128,8 @@ interface the UI uses (`src/client/services/api.ts`), with the same behaviour as
 
 - **Envelope:** `{ success: true, data }` or `{ success: false, code, message }`, always with `Cache-Control: no-store`.
   Unexpected errors return `500 UNKNOWN`; only their type and message are logged.
+- **Access token:** every route except `/health` and `/session` needs the `am_session` cookie or
+  `Authorization: Bearer <token>`, otherwise `401 UNAUTHORIZED`.
 - **Local only:** `Host` must be `127.0.0.1`, `localhost` or `[::1]` (against DNS rebinding), and a mutating request
   with an `Origin` header must come from the app itself (against CSRF). Otherwise `403 FORBIDDEN_ORIGIN`.
 - **Idempotency:** every `POST`/`PUT` under `/playthroughs/{id}` needs an `Idempotency-Key` header (8–128 characters
@@ -127,8 +142,9 @@ interface the UI uses (`src/client/services/api.ts`), with the same behaviour as
   request with `AI_UNAVAILABLE`, the same outcome as an unreachable provider.
 
 ```bash
+TOKEN=$(grep '^API_ACCESS_TOKEN=' .env.local | cut -d= -f2)
 curl -s http://127.0.0.1:3000/api/health
-curl -s -X POST http://127.0.0.1:3000/api/playthroughs/<id>/start \
+curl -s -X POST http://127.0.0.1:3000/api/playthroughs/<id>/start -H "Authorization: Bearer $TOKEN" \
   -H 'content-type: application/json' -H 'Idempotency-Key: 3f0c9a1e-77aa-4c5e-9d2b-1b2c3d4e5f60' -d '{}'
 ```
 
