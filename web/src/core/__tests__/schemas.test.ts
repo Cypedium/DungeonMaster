@@ -7,6 +7,7 @@ import {
   partySchema,
   storyChangeSchema,
 } from '../schemas';
+import { INGREDIENT_CATEGORIES } from '@/client/data/ingredients';
 import { config } from './fixtures';
 
 const codeOf = (action: () => unknown): string | undefined => {
@@ -39,6 +40,16 @@ describe('adventure config', () => {
     expect(codeOf(() => parseAdventureConfig({ ...config(), requiredTags: ['dragons'], excludedTags: ['dragons'] }))).toBe(
       'CONFIG_CONFLICT',
     );
+  });
+
+  it('accepts every category and tag in the ingredient catalog', () => {
+    const categories = Object.fromEntries(INGREDIENT_CATEGORIES.map((category) => [category.id, category.tags]));
+    expect(parseAdventureConfig({ ...config(), categories }).categories).toEqual(categories);
+  });
+
+  it('rejects category ids that are not plain identifiers', () => {
+    expect(codeOf(() => parseAdventureConfig({ ...config(), categories: { $gt: [] } }))).toBe('VALIDATION_FAILED');
+    expect(codeOf(() => parseAdventureConfig({ ...config(), categories: { 'a.b': [] } }))).toBe('VALIDATION_FAILED');
   });
 
   it('rejects unknown keys such as MongoDB operators', () => {
