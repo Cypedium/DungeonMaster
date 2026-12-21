@@ -519,6 +519,7 @@ Base path is `/api`, with JSON bodies and English field names. Play-view DTOs ne
 | `GET /api/ai/models` | Models available in the local provider | `200` |
 | `POST /api/adventures/generate` | Validate config and start a generation job | `202` + `jobId` |
 | `GET /api/generation-jobs/{jobId}` | Job status, error or `adventureId` | `200` |
+| `DELETE /api/generation-jobs/{jobId}` | Cancel a running job (a finished job is left unchanged) | `200` |
 | `GET /api/adventures` | List saved adventures | `200` |
 | `GET /api/adventures/{id}` | Full skeleton for overview and editing | `200` |
 | `PATCH /api/adventures/{id}` | Save edits to the skeleton | `200` |
@@ -551,6 +552,7 @@ All `POST`/`PUT` endpoints under `/playthroughs/{id}` require `Idempotency-Key`.
 | `AI_UNAVAILABLE` | 503 | Provider unreachable or model missing |
 | `AI_TIMEOUT` | 504 | Call exceeded timeout (stored as job or turn failure) |
 | `AI_INVALID_RESPONSE` | 502 | Output failed validation after the repair attempt |
+| `UNKNOWN` | 500 | Unexpected server error (details are only logged, never returned) |
 
 AI failures during asynchronous work are surfaced through `turnState = FAILED` + `failureReason` (or `GenerationJob.status = FAILED` + `error`), not as HTTP errors on the polling endpoint.
 
