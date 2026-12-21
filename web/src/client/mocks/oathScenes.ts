@@ -15,7 +15,7 @@ import {
   type SceneTemplate,
   type TemplateFn,
 } from './dragonScenes';
-import type { StoryChange } from './storyState';
+import type { StoryChange } from '@/core/storyState';
 
 // Scripted scene graph for "Drakens sista ed", standing in for the live Game Master AI.
 // One key scene per chapter of the source story (20 in total). Template ids are prefixed

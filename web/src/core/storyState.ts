@@ -1,4 +1,4 @@
-import type { NpcAttitude } from '../services/types';
+import type { NpcAttitude } from './types';
 
 // Mirrors the backend's whitelisted story changes and pure reducer (technical-description.md §6.4).
 

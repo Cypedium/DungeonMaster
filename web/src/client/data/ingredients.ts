@@ -1,5 +1,3 @@
-import type { AdventureLength } from '../services/types';
-
 // Ingredient catalog for the adventure builder. IDs are stable and sent to the backend;
 // Swedish labels live in i18n/sv.ts.
 
@@ -42,14 +40,4 @@ export function nextTagState(current: TagState | undefined): TagState | undefine
   }
 }
 
-export const MAX_PLAYERS = 6;
-
-/** Allowed number of key scenes in a generated adventure. */
-export const MIN_KEY_SCENES = 3;
-export const MAX_KEY_SCENES = 40;
-
-/** Suggested key-scene count for each length preset; the user can adjust it within the limits. */
-export const DEFAULT_KEY_SCENES: Record<AdventureLength, number> = { SHORT: 3, MEDIUM: 5, LONG: 8 };
-
-export const clampKeySceneCount = (count: number): number =>
-  Math.min(MAX_KEY_SCENES, Math.max(MIN_KEY_SCENES, Math.round(Number.isFinite(count) ? count : MIN_KEY_SCENES)));
+export { MAX_PARTY_SIZE as MAX_PLAYERS, MIN_KEY_SCENES, MAX_KEY_SCENES, DEFAULT_KEY_SCENES, clampKeySceneCount } from '@/core/limits';

@@ -1,5 +1,5 @@
 import type { Adventure, Check, CombatResult, EndingKind, NodeType, PartyMemberView } from '../services/types';
-import type { StoryChange, StoryState } from './storyState';
+import type { StoryChange, StoryState } from '@/core/storyState';
 
 // Scripted scene graph standing in for the live Game Master AI.
 // Each template is a function of the current narrative context, so earlier decisions
