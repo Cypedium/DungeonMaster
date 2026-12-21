@@ -1,0 +1,26 @@
+# Local MongoDB for development and the repository tests.
+# Credentials come from .env.local (see .env.example); nothing secret is stored in this file.
+# The port is bound to 127.0.0.1 only, like the Next.js server.
+#
+#   docker compose up -d      start
+#   docker compose down       stop (data is kept in the mongo-data volume)
+#   docker compose down -v    stop and delete all data
+services:
+  mongo:
+    image: mongo:8
+    container_name: adventure-master-mongo
+    restart: unless-stopped
+    env_file: .env.local # MONGO_INITDB_ROOT_USERNAME, MONGO_INITDB_ROOT_PASSWORD
+    ports:
+      # 27018 on the host, so it does not clash with a locally installed mongod on 27017.
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mongo-data:
