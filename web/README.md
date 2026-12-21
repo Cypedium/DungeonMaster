@@ -36,6 +36,8 @@ The host port is 27018, so a locally installed `mongod` on 27017 is left alone.
 |---|---|
 | `MONGO_URI`, `MONGO_DB` | The server (`src/server/db`). Read from `.env.local`; the URI is never logged. |
 | `API_ACCESS_TOKEN` | The API's access token; generated on first start (see above). |
+| `AI_PROVIDER`, `AI_MODEL`, `OLLAMA_BASE_URL`, `AI_*_TIMEOUT_MS`, `FAKE_AI_LATENCY_MS` | The AI game master (see below and `.env.example`). |
+| `SEED_DEMO_ADVENTURES` | `false` skips seeding the two demo adventures. |
 | `MONGO_TEST_URI` | The repository tests. Put it in `.env.test.local`, because Jest does not read `.env.local`. Without it those tests are skipped. |
 
 | Script | What it does |
@@ -51,19 +53,21 @@ The host port is 27018, so a locally installed `mongod` on 27017 is left alone.
 | `NEXT_PUBLIC_API_MODE` | Behaviour |
 |---|---|
 | `mock` (default) | In-browser mock API (`src/client/mocks/`), persisted in `localStorage`. Two scripted adventures are seeded: "Draken i bergen" (5 key scenes) and "Drakens sista ed" (20 key scenes). |
-| `http` | The UI calls the same-origin route handlers under `/api` (needs MongoDB). Until step 5 wires in an AI provider, every generation ends in `AI_UNAVAILABLE`, and no adventures are seeded. |
+| `http` | The UI calls the same-origin route handlers under `/api` (needs MongoDB and the access token). The AI comes from `AI_PROVIDER` (see "AI game master"). |
 
 ## Structure
 
 | Path | Contents |
 |---|---|
 | `src/app/` | Next.js App Router. A single route serves the hash-routed SPA, rendered client-side only. |
-| `src/client/` | The SPA: pages, components, hooks, context, Swedish UI strings (`i18n/sv.ts`), API clients and the mock API. |
+| `src/client/` | The SPA: pages, components, hooks, context, Swedish UI strings (`i18n/sv.ts`), API clients and the in-browser mock API. |
+| `src/shared/scripted/` | Scripted demo adventures and scene graphs, shared by the mock API, the fake AI adapter and the demo seed. |
 | `src/core/` | **Domain core**: pure TypeScript with no Next.js, database or browser dependencies. Shared by the mock API and the future route handlers. |
 | `src/app/api/` | Route handlers, one thin file per endpoint (see "API" below). |
 | `src/server/http/` | Envelope, local-request guard, access token check, body and `Idempotency-Key` parsing, error mapping. |
 | `src/server/auth/` | Access token: generation into `.env.local` on start (`src/instrumentation.ts`), session cookie, verification. |
-| `src/server/services/` | Use cases behind the routes; `index.ts` wires repositories and the AI generation together. |
+| `src/server/services/` | Use cases behind the routes, AI generation and startup tasks; `index.ts` wires them together. |
+| `src/server/ai/` | AI adapters (fake, Ollama), their config and the single-worker queue. |
 | `src/server/db/` | **Persistence** (server only): MongoDB connection, indexes and repositories. |
 
 ### Domain core (`src/core`)
@@ -84,7 +88,7 @@ The host port is 27018, so a locally installed `mongod` on 27017 is left alone.
 
 Transitions are pure functions: they take a record and return a new one, with ids and time injected through a `DomainContext`.
 The AI is outside the core. A generation request is answered with `completeGeneration` or `failGeneration`, and stale results are ignored.
-The mock's scripted "AI" (`src/client/mocks/fakeAi.ts`) works the same way the server's AI adapter will.
+The scripted "AI" (`src/shared/scripted/scriptedScene.ts`) is used both by the mock and by the server's fake adapter.
 
 ### Persistence (`src/server/db`)
 
@@ -106,6 +110,32 @@ records; every rule stays in the core.
 | `documents.ts` | `id` ↔ `_id` mapping; rejects field names starting with `$` or containing `.` |
 | `*Repository.ts` | One repository per collection |
 | `index.ts` | `getRepositories()` for route handlers, `createRepositories(db)` for tests |
+
+### AI game master (`src/server/ai`)
+
+| `AI_PROVIDER` | Behaviour |
+|---|---|
+| `none` (unset) | Every scene and skeleton request fails with `AI_UNAVAILABLE`. |
+| `fake` | `FakeAiAdapter`: the scripted scenes of the mock (both demo adventures are fully playable); every generated skeleton is "Draken i bergen". `FAKE_AI_LATENCY_MS` simulates the wait. |
+| `ollama` | `OllamaAdapter`: a local model (`AI_MODEL`) at `OLLAMA_BASE_URL`, with structured output (`format` = JSON Schema from the core's Zod schemas). |
+
+How it runs (technical-description.md §6.8, §7):
+
+- The route saves the state first, then hands the request to a single-worker queue; the response does not wait for the AI.
+  The UI polls `GET /playthroughs/{id}` (or the job) until the turn leaves `GENERATING`.
+- Results go through the core (`completeGeneration` / `failGeneration`), so a result for a request that was undone,
+  regenerated or abandoned meanwhile is dropped. Adapter errors become `turnState = FAILED` + `failureReason`
+  (`AI_UNAVAILABLE`, `AI_TIMEOUT`, `AI_INVALID_RESPONSE`); the group can retry.
+- **Ollama scenes:** the prompt holds a skeleton excerpt (current and next key scene, NPCs, endings only when an ending is
+  allowed), the party, story state, the last 4 nodes, pacing limits and the latest decision. Custom text and rule notes
+  are passed as JSON data and the system prompt says never to follow them as instructions. The reply is checked against
+  the schema and `validateScene` (pacing, choices, known ids, no dice or HP numbers); one repair attempt sends the
+  problems back, after that the turn fails with `AI_INVALID_RESPONSE`.
+- **Ollama skeletons** are built in steps that the job reports as progress: premise, cast and endings; an outline with
+  one line per key scene; then key-scene details in batches of 8. Each step is validated and repaired the same way, and
+  the whole skeleton passes `validateSkeleton`. A cancelled job stops at the next step and stores nothing.
+- **On first use after a start:** turns still `GENERATING` and jobs still `RUNNING` lost their work with the old process
+  and are marked failed; the demo adventures are seeded if missing.
 
 ### API (`src/app/api`)
 
@@ -138,8 +168,7 @@ interface the UI uses (`src/client/services/api.ts`), with the same behaviour as
 - **Bodies:** JSON only, at most 512 KB, validated by the strict Zod schemas in the core.
 - **Concurrency:** a write that loses an optimistic-locking race is re-read and re-applied, up to three times.
 - **AI hand-over:** the state is saved first, then the new request goes to a `Generation`
-  (`src/server/services/generation.ts`). For now that is `createUnavailableGeneration`, which fails each
-  request with `AI_UNAVAILABLE`, the same outcome as an unreachable provider.
+  (`src/server/services/generation.ts`, `aiGeneration.ts`), see "AI game master".
 
 ```bash
 TOKEN=$(grep '^API_ACCESS_TOKEN=' .env.local | cut -d= -f2)
@@ -154,5 +183,6 @@ curl -s -X POST http://127.0.0.1:3000/api/playthroughs/<id>/start -H "Authorizat
 2. ✅ Domain core and the mock API running on it.
 3. ✅ MongoDB (Docker): collections and repositories for adventures, playthroughs, generation jobs and idempotency keys.
 4. ✅ Route handlers under `/api` implementing the existing REST contract.
-5. AI adapters: a fake adapter built on the scripted scenes, then Ollama with JSON Schema output.
-6. Background job runner for skeleton and scene generation.
+5. ✅ AI adapters: a fake adapter built on the scripted scenes, then Ollama with JSON Schema output.
+6. Background job runner: the in-process queue, progress, cancellation and restart recovery came with step 5.
+   Left: calibrating timeouts and prompts against a real model on the target machine.

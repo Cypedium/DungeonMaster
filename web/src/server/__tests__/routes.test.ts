@@ -22,7 +22,8 @@ import { closeMongo, createRepositories } from '../db';
 import { clearCollections, describeWithMongo, mongoTestUri, openTestDb } from './mongoTestDb';
 
 // The route handlers end to end: real Request objects, the real service wiring (getServices) and
-// MongoDB. No AI provider is configured yet, so generation requests end in AI_UNAVAILABLE.
+// MongoDB. The tests run without an AI provider (AI_PROVIDER unset) and without the demo seed, so
+// generation requests end in AI_UNAVAILABLE. AI generation itself is covered in aiGeneration.test.ts.
 
 jest.setTimeout(30_000);
 
@@ -62,7 +63,8 @@ async function call(handler: unknown, method: string, options: CallOptions = {})
 describeWithMongo('API routes', () => {
   let client: MongoClient;
   let db: Db;
-  const saved = { uri: process.env.MONGO_URI, db: process.env.MONGO_DB, token: process.env.API_ACCESS_TOKEN };
+  const ENV_NAMES = ['MONGO_URI', 'MONGO_DB', 'API_ACCESS_TOKEN', 'AI_PROVIDER', 'SEED_DEMO_ADVENTURES'] as const;
+  const saved = Object.fromEntries(ENV_NAMES.map((name) => [name, process.env[name]]));
   let keyCounter = 0;
   const key = () => `route-key-${String(++keyCounter).padStart(4, '0')}`;
 
@@ -71,6 +73,8 @@ describeWithMongo('API routes', () => {
     process.env.MONGO_URI = mongoTestUri;
     process.env.MONGO_DB = db.databaseName;
     process.env.API_ACCESS_TOKEN = TOKEN;
+    process.env.SEED_DEMO_ADVENTURES = 'false';
+    delete process.env.AI_PROVIDER;
   });
 
   beforeEach(async () => {
@@ -82,9 +86,9 @@ describeWithMongo('API routes', () => {
     await closeMongo();
     await db?.dropDatabase();
     await client?.close();
-    for (const [name, value] of [['MONGO_URI', saved.uri], ['MONGO_DB', saved.db], ['API_ACCESS_TOKEN', saved.token]] as const) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
+    for (const name of ENV_NAMES) {
+      if (saved[name] === undefined) delete process.env[name];
+      else process.env[name] = saved[name];
     }
   });
 

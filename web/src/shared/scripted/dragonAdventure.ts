@@ -1,7 +1,7 @@
-import type { Adventure, AdventureConfig } from '../services/types';
+import type { Adventure, AdventureConfig } from '@/core/types';
 
-// The adventure skeleton the mock "AI" always produces. Content is Swedish because it is
-// player-facing; it plays the role of generated output from the Adventure Generator.
+// "Draken i bergen": the first demo adventure, and the skeleton every scripted generation returns
+// (in-browser mock and the server's FakeAiAdapter). Content is Swedish because it is player-facing.
 
 export const DEMO_ADVENTURE_ID = 'demo-dragon';
 

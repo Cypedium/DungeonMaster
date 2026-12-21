@@ -1,4 +1,4 @@
-import type { Adventure, AdventureConfig, CharacterOption, KeyScene } from '../services/types';
+import type { Adventure, AdventureConfig, CharacterOption, KeyScene } from '@/core/types';
 
 // Second demo adventure, adapted from the story "Drakens sista ed" (📖 Drakens sista ed.md).
 // One key scene per chapter: 20 chapters -> 20 key scenes. Content is Swedish because it is player-facing.

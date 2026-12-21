@@ -1,9 +1,9 @@
 import { mockApi as api, resetMockDb } from '../mockApi';
 import { saveMockSettings } from '../mockSettings';
-import { createOathAdventure, OATH_ADVENTURE_ID } from '../oathAdventure';
-import { OATH_SCENE_TEMPLATES } from '../oathScenes';
-import { SCENE_TEMPLATES, type SceneContext, type TemplateFn } from '../dragonScenes';
-import { createDragonAdventure, DEFAULT_CONFIG, DEMO_ADVENTURE_ID } from '../dragonAdventure';
+import { createOathAdventure, OATH_ADVENTURE_ID } from '@/shared/scripted/oathAdventure';
+import { OATH_SCENE_TEMPLATES } from '@/shared/scripted/oathScenes';
+import { SCENE_TEMPLATES, type SceneContext, type TemplateFn } from '@/shared/scripted/dragonScenes';
+import { createDragonAdventure, DEFAULT_CONFIG, DEMO_ADVENTURE_ID } from '@/shared/scripted/dragonAdventure';
 import type { Adventure, AdventureConfig, DecisionRequest, NpcAttitude, PlaythroughView } from '@/core/types';
 
 // Plays the scripted adventures end to end through the mock API, which runs on the shared domain core.

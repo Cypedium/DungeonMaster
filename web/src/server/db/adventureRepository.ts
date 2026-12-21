@@ -15,6 +15,8 @@ export interface AdventureRepository {
   insert(adventure: Adventure): Promise<void>;
   /** Replaces an existing adventure (after a validated PATCH). Fails with ADVENTURE_NOT_FOUND. */
   replace(adventure: Adventure): Promise<void>;
+  /** Removes an adventure; used to drop a skeleton whose job was cancelled while it was being stored. */
+  delete(id: string): Promise<void>;
 }
 
 export function createAdventureRepository(db: Db): AdventureRepository {
@@ -41,6 +43,9 @@ export function createAdventureRepository(db: Db): AdventureRepository {
     async replace(adventure) {
       const result = await collection.replaceOne({ _id: adventure.id }, toDoc(adventure));
       if (result.matchedCount === 0) notFound(adventure.id);
+    },
+    async delete(id) {
+      await collection.deleteOne({ _id: id });
     },
   };
 }

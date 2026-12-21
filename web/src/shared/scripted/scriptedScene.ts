@@ -18,8 +18,8 @@ import {
 import { OATH_ADVENTURE_ID } from './oathAdventure';
 import { OATH_INTRO_TEMPLATE_ID, OATH_SCENE_TEMPLATES } from './oathScenes';
 
-// Scripted stand-in for the Game Master AI (the future FakeAiAdapter).
-// It answers a GenerationRequest the same way the real adapter will: from the adventure, the
+// Scripted stand-in for the Game Master AI, shared by the in-browser mock API and the server's
+// FakeAiAdapter. It answers a GenerationRequest like an AI adapter: from the adventure, the
 // playthrough so far and the decision that triggered the request. The scripted routing for the
 // next step is stored in the node's opaque `aiMeta`.
 

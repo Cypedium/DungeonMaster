@@ -1,4 +1,4 @@
-import type { Adventure, Check, CombatResult, EndingKind, NodeType, PartyMemberView } from '../services/types';
+import type { Adventure, Check, CombatResult, EndingKind, NodeType, PartyMemberView } from '@/core/types';
 import type { StoryChange, StoryState } from '@/core/storyState';
 
 // Scripted scene graph standing in for the live Game Master AI.
