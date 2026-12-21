@@ -1,11 +1,11 @@
 // Runs once when a Next.js server starts (next dev / next start), before it handles requests.
+// Next.js also compiles this file for the Edge runtime, so Node.js-only code is imported inside the
+// NEXT_RUNTIME check (the pattern from the Next.js instrumentation guide): the bundler then leaves it
+// out of the Edge build instead of warning about Node.js APIs.
 
 export async function register(): Promise<void> {
-  if (process.env.NEXT_RUNTIME !== 'nodejs') return;
-  const { join } = await import('node:path');
-  const { ensureAccessToken } = await import('./server/auth/envFile');
-  const outcome = await ensureAccessToken(join(process.cwd(), '.env.local'));
-  if (outcome === 'created') {
-    console.info('[auth] Created API_ACCESS_TOKEN in .env.local. Open the app and paste it on the login screen.');
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { registerNode } = await import('./instrumentation-node');
+    await registerNode();
   }
 }
