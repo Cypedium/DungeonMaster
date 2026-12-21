@@ -1,4 +1,4 @@
-import type { CombatResult, Difficulty, NpcAttitude } from '../services/types';
+import type { CombatResult, Difficulty, NpcAttitude } from '@/core/types';
 import {
   enterKeyScene,
   endingText,

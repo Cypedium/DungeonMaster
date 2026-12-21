@@ -7,10 +7,10 @@ import type { DomainContext, PlaythroughRecord } from '@/core/playthrough';
 import { adventurePatchSchema, decisionRequestSchema, parseAdventureConfig, parseOrFail, partySchema } from '@/core/schemas';
 import type { Adventure, AdventureConfig, GenerationJob, StoryEntry } from '@/core/types';
 import { adventureSummary, playthroughView, storyEntries } from '@/core/views';
-import { createDragonAdventure, DEFAULT_CONFIG, DEMO_ADVENTURE_ID } from './dragonAdventure';
-import { scriptedScene } from './fakeAi';
+import { createDragonAdventure, DEFAULT_CONFIG, DEMO_ADVENTURE_ID } from '@/shared/scripted/dragonAdventure';
+import { scriptedScene } from '@/shared/scripted/scriptedScene';
 import { consumeAiFailure, loadMockSettings } from './mockSettings';
-import { createOathAdventure, OATH_ADVENTURE_ID } from './oathAdventure';
+import { createOathAdventure, OATH_ADVENTURE_ID } from '@/shared/scripted/oathAdventure';
 
 // In-browser implementation of the REST contract on top of the shared domain core (src/core).
 // The core owns every rule; this file only adds storage (localStorage) and a simulated AI:

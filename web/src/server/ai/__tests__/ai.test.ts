@@ -1,7 +1,7 @@
 import { createPlaythrough, setParty, startPlaythrough, type PlaythroughRecord } from '@/core/playthrough';
 import { decidePacing } from '@/core/pacing';
 import { adventure, config, testContext } from '@/core/__tests__/fixtures';
-import { createOathAdventure } from '@/client/mocks/oathAdventure';
+import { createOathAdventure } from '@/shared/scripted/oathAdventure';
 import { createAiAdapter } from '../index';
 import { AiConfigError, readAiConfig } from '../config';
 import { createFakeAdapter } from '../fakeAdapter';

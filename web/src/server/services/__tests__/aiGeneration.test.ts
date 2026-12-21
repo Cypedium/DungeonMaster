@@ -1,7 +1,7 @@
 import type { Db, MongoClient } from 'mongodb';
 import type { DecisionRequest, PlaythroughView } from '@/core/types';
 import { config, testContext } from '@/core/__tests__/fixtures';
-import { OATH_ADVENTURE_ID } from '@/client/mocks/oathAdventure';
+import { OATH_ADVENTURE_ID } from '@/shared/scripted/oathAdventure';
 import { AiError, type AiAdapter } from '../../ai/adapter';
 import { createFakeAdapter } from '../../ai/fakeAdapter';
 import { createSerialQueue, type SerialQueue } from '../../ai/serialQueue';

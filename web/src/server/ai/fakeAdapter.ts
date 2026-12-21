@@ -1,7 +1,7 @@
 import { skeletonStepCount } from '@/core/limits';
 import type { AdventureConfig } from '@/core/types';
-import { createDragonAdventure } from '@/client/mocks/dragonAdventure';
-import { scriptedScene } from '@/client/mocks/fakeAi';
+import { createDragonAdventure } from '@/shared/scripted/dragonAdventure';
+import { scriptedScene } from '@/shared/scripted/scriptedScene';
 import { GenerationCancelled, type AiAdapter, type SkeletonDraft } from './adapter';
 
 // FakeAiAdapter (technical-description.md §7.1): deterministic output from the scripted scenes that

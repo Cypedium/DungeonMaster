@@ -1,7 +1,7 @@
 import type { DomainContext } from '@/core/playthrough';
 import type { Adventure } from '@/core/types';
-import { createDragonAdventure, DEFAULT_CONFIG, DEMO_ADVENTURE_ID } from '@/client/mocks/dragonAdventure';
-import { createOathAdventure } from '@/client/mocks/oathAdventure';
+import { createDragonAdventure, DEFAULT_CONFIG, DEMO_ADVENTURE_ID } from '@/shared/scripted/dragonAdventure';
+import { createOathAdventure } from '@/shared/scripted/oathAdventure';
 import { isDuplicateKeyError } from '../db/documents';
 import type { Repositories } from '../db';
 import { failSceneRequest } from './generation';
