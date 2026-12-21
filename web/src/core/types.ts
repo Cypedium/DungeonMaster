@@ -19,9 +19,10 @@ export type ErrorCode =
   | 'AI_UNAVAILABLE'
   | 'AI_TIMEOUT'
   | 'AI_INVALID_RESPONSE'
-  // Client-side only codes
-  | 'NETWORK'
-  | 'UNKNOWN';
+  /** Unexpected error: returned by the server with HTTP 500, and used by the client for anything unrecognised. */
+  | 'UNKNOWN'
+  /** Client-side only: the request never reached the server. */
+  | 'NETWORK';
 
 export interface AdventureConfig {
   title: string;
