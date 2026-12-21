@@ -13,7 +13,7 @@ import { adventure, config, testContext } from '@/core/__tests__/fixtures';
 import type { SceneInput } from '../../adapter';
 import { readAiConfig } from '../../config';
 import { createOllamaClient, hasModel } from '../client';
-import { createOllamaAdapter, toSkeletonDraft } from '../ollamaAdapter';
+import { createOllamaAdapter, sceneJsonSchema, toSkeletonDraft } from '../ollamaAdapter';
 import { RECENT_NODES, scenePrompt } from '../prompts';
 
 // The Ollama adapter against a scripted fetch: no Ollama installation needed.
@@ -141,6 +141,22 @@ describe('Ollama adapter: scenes', () => {
     expect(node).toMatchObject({ type: 'SCENE', keySceneId: 'ks1', choices: [{ id: 'talk' }, { id: 'row_past', check: { ability: 'Styrka' } }] });
     expect(calls).toHaveLength(1);
     expect(calls[0].body?.format).toMatchObject({ type: 'object', additionalProperties: false });
+  });
+
+  it('narrows the format schema to the key scenes and node types pacing allows', async () => {
+    const { adapter, calls } = adapterWith([validScene]);
+    await adapter.generateScene(openingInput());
+    const format = calls[0].body?.format as { properties: Record<string, unknown>; required: string[] };
+    expect(format.properties.keySceneId).toEqual({ type: 'string', enum: ['ks1'] });
+    expect(format.properties.type).toEqual({ type: 'string', enum: ['SCENE', 'COMBAT'] });
+    expect(format.required).toContain('keySceneId');
+  });
+
+  it('only allows an ENDING in the format schema when the story must end', () => {
+    const pacing = { ...openingInput().pacing, mustEnd: true, mayEnd: true, allowedKeySceneIds: [] };
+    const format = sceneJsonSchema(pacing) as { properties: Record<string, unknown>; required: string[] };
+    expect(format.properties.type).toEqual({ type: 'string', enum: ['ENDING'] });
+    expect(format.required).not.toContain('keySceneId');
   });
 
   it('repairs a reply once, sending the problems back', async () => {

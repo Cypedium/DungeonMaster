@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { containsNumericMechanics, validateScene, validateSkeleton } from '@/core/aiValidation';
+import type { PacingDecision } from '@/core/pacing';
 import { MAX_KEY_SCENES, MIN_KEY_SCENES, SKELETON_BATCH_SIZE, skeletonStepCount } from '@/core/limits';
 import type { NewStoryNode } from '@/core/playthrough';
 import { aiSceneSchema, aiSkeletonSchema, describeIssues, keySceneSchema, type AiScene, type AiSkeleton } from '@/core/schemas';
@@ -37,6 +38,25 @@ const JSON_SCHEMAS = {
   outline: z.toJSONSchema(outlineSchema),
   batch: z.toJSONSchema(batchSchema),
 };
+
+type ObjectJsonSchema = { properties: Record<string, unknown>; required?: string[] } & Record<string, unknown>;
+
+/**
+ * The scene JSON Schema narrowed to what pacing allows for this call. Ollama constrains decoding to
+ * the `format` schema, so even a small model cannot pick a key scene or node type that
+ * validateScene would reject. The validator still runs afterwards (§7.4).
+ */
+export function sceneJsonSchema(pacing: PacingDecision): object {
+  const base = JSON_SCHEMAS.scene as ObjectJsonSchema;
+  const types = pacing.mustEnd ? ['ENDING'] : pacing.mayEnd ? ['SCENE', 'COMBAT', 'ENDING'] : ['SCENE', 'COMBAT'];
+  const properties: Record<string, unknown> = { ...base.properties, type: { type: 'string', enum: types } };
+  const required = [...(base.required ?? [])];
+  if (!pacing.mustEnd && pacing.allowedKeySceneIds.length > 0) {
+    properties.keySceneId = { type: 'string', enum: pacing.allowedKeySceneIds };
+    if (!required.includes('keySceneId')) required.push('keySceneId');
+  }
+  return { ...base, properties, required };
+}
 
 const duplicateIds = (ids: string[]) => [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
 
@@ -140,7 +160,7 @@ export function createOllamaAdapter({ config, client = createOllamaClient({ base
         'Scene',
         scenePrompt(input),
         aiSceneSchema,
-        JSON_SCHEMAS.scene,
+        sceneJsonSchema(input.pacing),
         (value) => validateScene(value, input.adventure, input.pacing),
         config.sceneTimeoutMs,
       );
