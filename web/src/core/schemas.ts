@@ -25,6 +25,8 @@ const textList = (maxItems: number, maxLength: number) => z.array(requiredText(m
 /** Stable identifiers chosen by the AI or the mock: lowercase letters, digits, `_` and `-`. */
 export const slugIdSchema = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/, 'Invalid id');
 const tagIdSchema = z.string().regex(/^[a-z][a-z_]{0,39}$/, 'Invalid tag id');
+/** Ingredient category ids from the catalog (client/data/ingredients.ts) are camelCase, e.g. `npcRoles`. */
+const categoryIdSchema = z.string().regex(/^[a-z][a-zA-Z_]{0,39}$/, 'Invalid category id');
 const entityIdSchema = z.string().trim().min(1).max(100);
 
 export const difficultySchema = z.enum(['EASY', 'NORMAL', 'HARD']);
@@ -45,7 +47,7 @@ export const checkSchema = z.strictObject({
 
 export const adventureConfigSchema = z.strictObject({
   title: text(120),
-  categories: z.record(tagIdSchema, z.array(tagIdSchema).max(30)),
+  categories: z.record(categoryIdSchema, z.array(tagIdSchema).max(30)),
   requiredTags: z.array(tagIdSchema).max(30),
   excludedTags: z.array(tagIdSchema).max(30),
   notes: text(1000),
